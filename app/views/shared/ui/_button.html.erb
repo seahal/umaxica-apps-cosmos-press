@@ -1,21 +1,23 @@
+<%# locals: (href: nil, data: nil, button_label: nil, class: nil, disabled: nil, variant: nil, type: nil) %>
 <%
   variant ||= :primary
   type ||= :button
+  button_class = { class: }.fetch(:class)
 %>
 
-<% if local_assigns[:href] %>
+<% if href %>
   <% link_options = {} %>
-  <% link_options[:data] = local_assigns[:data] if local_assigns[:data] %>
+  <% link_options[:data] = data if data %>
   <%= link_to href, link_options do %>
-    <%= local_assigns[:label] || yield %>
+    <%= button_label || yield %>
   <% end %>
 <% else %>
   <%= tag.button(
         type: type,
-        class: local_assigns[:class].presence,
-        disabled: local_assigns[:disabled] ? true : nil,
-        data: local_assigns[:data],
+        class: button_class.presence,
+        disabled: disabled ? true : nil,
+        data: data,
       ) do %>
-    <%= local_assigns[:label] || yield %>
+    <%= button_label || yield %>
   <% end %>
 <% end %>

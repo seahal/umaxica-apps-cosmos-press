@@ -15,7 +15,7 @@
       <h1><%= t("oidc_rp.interruption.title") %></h1>
       <p><%= t("oidc_rp.interruption.body") %></p>
       <p>
-        <a href="<%= interruption_sign_path %>"><%= t("oidc_rp.interruption.sign_in") %></a>
+        <%= link_to t("oidc_rp.interruption.sign_in"), interruption_sign_path %>
         <a href="/"><%= t("oidc_rp.interruption.top") %></a>
       </p>
     </main>

@@ -28,9 +28,9 @@
          "Revisions" => entry[:revision_count].to_s,
          "Versions" => entry[:version_count].to_s,
          "Updated" => entry[:updated_at] || "—",
-       }.each do |label, value| %>
+       }.each do |label_text, value| %>
       <div>
-        <dt class="text-fg-muted"><%= label %></dt>
+        <dt class="text-fg-muted"><%= label_text %></dt>
         <dd class="text-fg"><%= value %></dd>
       </div>
     <% end %>
