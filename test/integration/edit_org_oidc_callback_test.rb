@@ -21,6 +21,7 @@ class EditOrgOidcCallbackTest < ActionDispatch::IntegrationTest
 
   test "external code flow sends PKCE and commits only the verified identity into Edit" do
     authorization = start_flow
+    session[:oidc_pre_sign_in_marker] = "must not survive"
     tokens = token_response(authorization)
     calls = []
     result = OidcOpTokenClient::Result.new(outcome: :success, token_response: tokens, error: nil)
@@ -45,7 +46,8 @@ class EditOrgOidcCallbackTest < ActionDispatch::IntegrationTest
     assert_equal tokens.fetch(:access_token), cookies[OidcRpBrowserCredentialContract::ACCESS_COOKIE]
     assert_equal tokens.fetch(:refresh_token), cookies[OidcRpBrowserCredentialContract::REFRESH_COOKIE]
     assert_predicate cookies[OidcRpBrowserCredentialContract::SESSION_COOKIE], :present?
-    assert_nil session["oidc_pending_flows"]
+    assert_nil session[:oidc_pre_sign_in_marker]
+    assert_empty session.keys.grep(/\Aoidc_/)
   end
 
   test "wrong authorization response issuer stops before code exchange and persists no session" do

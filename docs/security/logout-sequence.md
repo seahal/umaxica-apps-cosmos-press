@@ -6,15 +6,18 @@ ORG are separate realms.
 
 ## RP initiation
 
-An authenticated RP accepts `POST /sign/out` with CSRF protection. A separated RP cell resolves the
-local session from its verified access credential, captures only the Refresh cookie whose `sid`
-matches that session and its access JWT, and commits local session revocation first. A local commit
-failure returns 503 before reporting sign-out. The RP then clears its own cookies, resets its local
-session, stores a one-use notice bound to its surface and a random `state`, and sends the captured
-Refresh Token to the registered Visa `/revoke` endpoint using the client's registered authentication
-method. The request is bounded to two seconds and one network retry. Revocation failure does not
-restore the local session; that grant remains bounded by its original expiry. No token enters a URL,
-log or job payload.
+An authenticated RP accepts `POST /sign/out` with CSRF protection. A separated RP cell normally
+resolves the local session from its verified access credential. If the Access cookie is absent or
+rejected, Edit may resolve the session from its local session cookie only when the session is live,
+its binding and principal are active, and the Refresh cookie has the same `sid` as that binding. A
+missing or mismatched Refresh cookie does not authorize the fallback; verifier dependency failures
+remain 503 responses. The launcher captures only the bound Refresh Token and commits local session
+revocation first. A local commit failure returns 503 before reporting sign-out. The RP then clears
+its own cookies, resets its local session, stores a one-use notice bound to its surface and a random
+`state`, and sends the captured Refresh Token to the registered Visa `/revoke` endpoint using the
+client's registered authentication method. The request is bounded to two seconds and one network
+retry. Revocation failure does not restore the local session; that grant remains bounded by its
+original expiry. No token enters a URL, log or job payload.
 
 The RP redirects to Visa with the registered `client_id`, exact registered
 `post_logout_redirect_uri` and `state`; it does not need to persist or send an ID Token hint. This
@@ -63,6 +66,10 @@ The RP completion accepts a live, one-use notice whose surface and state match a
 session, a replay or a mismatch. Visa's own completion also consumes a one-use notice and refuses a
 reload. Both pages leave authority unchanged. A stale confirmation without a pending request is
 refused; a repeat of a completed confirmation without a current session reports already signed out.
+
+Edit's sign-out confirmation and redirect responses are not stored by the browser. Its completion
+response also sends `Clear-Site-Data: "cache", "storage"` before rendering the signed-out page.
+Press does not include `inertia_rails`; the Rails HTML response policy is the history boundary here.
 
 The OP stop transaction writes one durable Back-Channel Logout participant per stopped grant. Solid
 Queue and the recurring sweep deliver after commit. Each RP receiver commits its replay receipt,

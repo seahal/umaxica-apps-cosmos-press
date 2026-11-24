@@ -19,6 +19,10 @@ Applies to session establishment, pending sign-in and revocation on the Edit org
 - SESSION-7: Across all surfaces, application-signed and encrypted messages accept JSON only.
   Authenticated Marshal payloads are refused without a legacy-reader fallback
   ([message serializer configuration](../../config/application.rb)).
+- SESSION-8: Edit RP callback success resets the Rails session after local session commit and before
+  issuing browser credentials, so pre-sign-in `oidc_*` values do not survive. Forced RP credential
+  refusal clears the RP credential cookies and resets the Rails session; database session and
+  binding checks remain authoritative for authentication.
 
 Sources: [root-login boundary](../../adr/root-login-establishment-boundary.md),
 [session issuance rule](../../.agents/harnesses/rules/project/session-issuance.mdc), and

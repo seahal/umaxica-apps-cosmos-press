@@ -300,4 +300,106 @@ class RpRefreshLogoutConcurrencyTest < ActiveSupport::TestCase
     RpEditOrgIdentityBinding.where(id: identity.id).delete_all if identity
     RpEditOrgPrincipal.where(id: principal_id).delete_all if principal_id
   end
+
+  test "simultaneous Refresh calls for the same session generation dispatch the single-use token once" do
+    cell = RpCellBinding.fetch("rp_edit_org")
+    issuer = "https://op.example.test"
+    suffix = SecureRandom.hex(12)
+    session = RpCallbackCommitter.call(
+      cell: cell, issuer: issuer, subject: "subject-#{suffix}", sid: "sid-#{suffix}",
+      absolute_expires_at: 1.hour.from_now,
+    ).session
+    key = OpenSSL::PKey::RSA.generate(3072)
+    now = Time.current.to_i
+    access = JWT.encode(
+      { "iss" => issuer,
+        "aud" => [cell.client_id],
+        "exp" => now + 300,
+        "nbf" => now - 5,
+        "iat" => now - 5,
+        "sub" => "subject-#{suffix}",
+        "sid" => "sid-#{suffix}",
+        "client_id" => cell.client_id,
+        "jti" => "jti-#{suffix}",
+        "scope" => "openid",
+        "authn_ctx" => "normal", },
+      key, "PS256", { "kid" => "refresh-race", "typ" => "at+jwt" },
+    )
+    jwks = OidcOpJwksClient.new(
+      jwks_uri: "#{issuer}/.well-known/jwks.json",
+      fetcher: -> { { "keys" => [JitSecurityJwtJwk.export_public(key, kid: "refresh-race")] } },
+    )
+    dispatched_tokens = Queue.new
+    dispatch_started = Queue.new
+    deliver_response = Queue.new
+    token_response = OidcOpTokenClient::Result.new(
+      outcome: :success, token_response: { access_token: access, refresh_token: "synthetic-next" }, error: nil,
+    )
+    refresh_request =
+      ->(**arguments) do
+        dispatched_tokens << arguments.fetch(:refresh_token)
+        dispatch_started << true
+        deliver_response.pop
+        token_response
+      end
+
+    first_worker = nil
+    second_worker = nil
+    OidcOpTokenClient.stub(:refresh, refresh_request) do
+      first_backend = Queue.new
+      first_worker =
+        Thread.new do
+          RpEditOrgRecord.connection_pool.with_connection do |connection|
+            first_backend << connection.select_value("SELECT pg_backend_pid()")
+            RpRefreshCommitter.call(
+              cell: cell, local_session_id: session.public_id, refresh_token: "synthetic-predecessor",
+              issuer: issuer, jwks_client: jwks, token_url: "#{issuer}/oauth/token",
+            )
+          end
+        end
+      first_pid = Timeout.timeout(10) { first_backend.pop }
+      Timeout.timeout(10) { dispatch_started.pop }
+
+      second_backend = Queue.new
+      second_worker =
+        Thread.new do
+          RpEditOrgRecord.connection_pool.with_connection do |connection|
+            second_backend << connection.select_value("SELECT pg_backend_pid()")
+            RpRefreshCommitter.call(
+              cell: cell, local_session_id: session.public_id, refresh_token: "synthetic-predecessor",
+              issuer: issuer, jwks_client: jwks, token_url: "#{issuer}/oauth/token",
+            )
+          end
+        end
+      second_pid = Timeout.timeout(10) { second_backend.pop }
+      second_result = Timeout.timeout(10) { second_worker.value }
+
+      assert_not_equal first_pid, second_pid
+      assert_equal :superseded, second_result.outcome
+      assert_equal ["synthetic-predecessor"], [dispatched_tokens.pop]
+      assert_equal 0, session.reload.installed_generation
+
+      deliver_response << true
+      first_result = Timeout.timeout(10) { first_worker.value }
+
+      assert_equal :installed, first_result.outcome
+      assert_equal 1, session.reload.installed_generation
+      assert_equal "synthetic-next", first_result.token_response.fetch(:refresh_token)
+    end
+  ensure
+    2.times { deliver_response << true } if deliver_response
+    first_worker&.join(10)
+    second_worker&.join(10)
+    session&.destroy!
+    if session
+      anchor = RpEditOrgOpSessionBinding.find_by(id: session.op_session_binding_id)
+      if anchor
+        identity = RpEditOrgIdentityBinding.find_by(id: anchor.identity_binding_id)
+        principal = RpEditOrgPrincipal.find_by(id: identity&.principal_id)
+        anchor.destroy!
+        identity&.destroy!
+        principal&.destroy!
+      end
+    end
+  end
 end

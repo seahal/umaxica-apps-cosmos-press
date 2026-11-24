@@ -1,10 +1,13 @@
 # typed: false
 # frozen_string_literal: true
 
+require "digest"
+
 # RP Refresh over HTTPS under the D-25 standard contract (RFC 6749 section 6, no grace, no receipt).
 #
-# 1. Check the local session and its OP binding under their row locks, record the installed
-#    generation, then commit and release every lock before any network call.
+# 1. Acquire a per-session PostgreSQL advisory lock, then check the local session and its OP binding
+#    under their row locks and record the installed generation. Row locks and transactions end
+#    before any network call; a concurrent request for this session is superseded before dispatch.
 # 2. Dispatch the Refresh once to the OP token endpoint with a fresh endpoint-bound assertion. A lost
 #    response is never replayed or resent: the presented credential may already be rotated, so the
 #    browser recovers through a new Authorization Code flow (prompt=none first, D-80/D-110).
@@ -48,14 +51,29 @@ class RpRefreshCommitter
 
   def call
     record_class.connected_to(role: :writing) do
-      expected_generation = reserve_generation
-      next result(:revoked) unless expected_generation
+      next result(:revoked) if local_session_id.blank?
 
-      @dispatch_deadline = monotonic_now + DISPATCH_BUDGET
-      response = dispatch
-      next result(response) if response.is_a?(Symbol)
+      connection = record_class.lease_connection
+      lock_key = refresh_session_lock_key
+      next result(:superseded) unless acquire_refresh_session_lock(connection, lock_key)
 
-      install(expected_generation, response)
+      begin
+        expected_generation = reserve_generation
+        next result(:revoked) unless expected_generation
+
+        current_generation = reserve_generation
+        next result(:revoked) unless current_generation
+        next result(:superseded) unless current_generation == expected_generation
+
+        # The session-level advisory lock covers the network call without holding a row transaction.
+        @dispatch_deadline = monotonic_now + DISPATCH_BUDGET
+        response = dispatch
+        next result(response) if response.is_a?(Symbol)
+
+        install(expected_generation, response)
+      ensure
+        release_refresh_session_lock(connection, lock_key)
+      end
     end
   end
 
@@ -69,6 +87,33 @@ class RpRefreshCommitter
 
       session.installed_generation
     end
+  end
+
+  def refresh_session_lock_key
+    Digest::SHA256.digest(local_session_id.to_s).unpack1("q>")
+  end
+
+  def refresh_session_lock_bind(lock_key)
+    ActiveRecord::Relation::QueryAttribute.new(
+      "lock_key", lock_key, ActiveRecord::Type::Integer.new(limit: 8),
+    )
+  end
+
+  def acquire_refresh_session_lock(connection, lock_key)
+    connection.select_value(
+      "SELECT pg_try_advisory_lock($1::bigint)",
+      "RpRefreshSessionLock",
+      [refresh_session_lock_bind(lock_key)],
+    ) == true
+  end
+
+  def release_refresh_session_lock(connection, lock_key)
+    released = connection.select_value(
+      "SELECT pg_advisory_unlock($1::bigint)",
+      "RpRefreshSessionUnlock",
+      [refresh_session_lock_bind(lock_key)],
+    )
+    raise RuntimeError, "RP refresh session advisory lock was not held" unless released == true
   end
 
   # Returns the token response Hash, or an outcome Symbol when no tokens are available.

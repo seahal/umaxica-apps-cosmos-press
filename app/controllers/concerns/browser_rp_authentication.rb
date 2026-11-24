@@ -477,6 +477,7 @@ module BrowserRpAuthentication
       OidcRpBrowserCredentialContract::REFRESH_COOKIE,
       OidcRpBrowserCredentialContract.refresh_cookie_deletion_options,
     )
+    reset_session
     @browser_rp_access_state = AccessState.new(
       status: :missing,
       resource: nil,

@@ -58,6 +58,13 @@ criteria describe expected behavior, not evidence that a deployment has passed a
 - SIGNOUT-9: OP authority-stop retention deletes child records before their stop and only after
   every referenced root is purge-eligible and every participant has a final delivery state.
   Restrictive foreign keys preserve the order; a rootless identity-stop record remains durable.
+- SIGNOUT-10: Edit RP `POST /sign/out` may proceed without a usable Access cookie only when its
+  local session cookie resolves to a live session and the Refresh cookie's public `sid` matches that
+  session's active OP binding. A missing or mismatched bound Refresh credential does not revoke the
+  session; CSRF remains enforced, local revocation commits before cookie clearing, and provider
+  verifier dependency failures remain service failures.
+- SIGNOUT-11: The Edit sign-out confirmation cancel link uses an existing GET destination and does
+  not invoke the state-changing sign-out route.
 
 Sources: [logout sequence](../security/logout-sequence.md),
 [logout session management](../security/logout-session-management.md),

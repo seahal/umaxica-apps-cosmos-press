@@ -13,6 +13,9 @@ current verification results. The sign-out contract is in [sign-out](sign-out.md
   [Press URL dependencies](../../specs/press-surface-url-dependencies/spec.md).
 - BRP-12: Edit callback state digests are unique before model persistence and under direct database
   writes. Consuming a callback does not release its digest for reuse.
+- BRP-13: Refresh dispatch is single-flight per local Edit session. A concurrent request for that
+  session does not submit the same single-use Refresh Token; installation still requires a live
+  local session and binding with the reserved generation unchanged.
 - BRP-9: The retired Xper public and local hosts serve none of their former paths through Xper or
   another surface, while the same paths on retained hosts still answer.
 

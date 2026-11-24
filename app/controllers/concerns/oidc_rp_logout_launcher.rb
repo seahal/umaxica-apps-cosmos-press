@@ -132,15 +132,54 @@ module OidcRpLogoutLauncher
 
   def resolve_oidc_rp_logout_credentials
     access_plain = cookies[OidcRpBrowserCredentialContract::ACCESS_COOKIE].to_s.presence
-    return if access_plain.blank?
-
     access_state = resolve_rp_cell_access(access_plain)
-    return unless access_state.status == :valid
-    return unless access_state.rp_session&.active?
+    case access_state.status
+    when :valid
+      return unless access_state.rp_session&.active?
 
-    [access_state.rp_session, access_state.resource, access_state.payload]
+      [access_state.rp_session, access_state.resource, access_state.payload]
+    when :missing, :invalid
+      resolve_oidc_rp_logout_credentials_from_local_pair
+    else
+      raise OidcRpLogoutError, "unsupported RP access state: #{access_state.status.inspect}"
+    end
   rescue ArgumentError
     nil
+  end
+
+  def resolve_oidc_rp_logout_credentials_from_local_pair
+    session_record, resource = resolve_live_local_rp_logout_session
+    return unless session_record
+
+    @oidc_rp_logout_access_payload = nil
+    return unless current_oidc_rp_refresh_token(session_record)
+
+    [session_record, resource, nil]
+  end
+
+  def resolve_live_local_rp_logout_session
+    session_public_id = cookies[OidcRpBrowserCredentialContract::SESSION_COOKIE].to_s.presence
+    return unless session_public_id
+
+    RpEditOrgRecord.connected_to(role: :writing) do
+      session_record =
+        RpEditOrgSession.includes(op_session_binding: { identity_binding: :principal })
+          .find_by(public_id: session_public_id)
+      next unless session_record&.active?(now: RpEditOrgRecord.database_now)
+
+      binding = session_record.op_session_binding
+      identity = binding&.identity_binding
+      resource = identity&.principal
+      next unless binding && identity && resource && resource.disabled_at.nil?
+      next unless secure_public_id_match?(binding.issuer, rp_cell_issuer)
+      next unless secure_public_id_match?(binding.realm, rp_cell.realm)
+      next unless secure_public_id_match?(binding.client_id, rp_cell_client_id)
+      next unless secure_public_id_match?(identity.issuer, rp_cell_issuer)
+      next unless secure_public_id_match?(identity.realm, rp_cell.realm)
+      next unless secure_public_id_match?(identity.client_id, rp_cell_client_id)
+
+      [session_record, resource]
+    end
   end
 
   def oidc_rp_logout_resource_type
@@ -150,6 +189,7 @@ module OidcRpLogoutLauncher
   def current_oidc_rp_refresh_token(session_record)
     raw_token = cookies[OidcRpBrowserCredentialContract::REFRESH_COOKIE].to_s.presence
     return unless raw_token
+    return if raw_token.include?("\0") || raw_token != raw_token.strip
 
     token_parts = raw_token.split(OidcRpBrowserCredentialContract::REFRESH_TOKEN_SEPARATOR, 2)
     return unless token_parts.length == 2 && token_parts.all?(&:present?)
@@ -157,7 +197,7 @@ module OidcRpLogoutLauncher
     public_id = token_parts.first
     binding_sid = session_record.op_session_binding&.sid
     access_sid = AuthorizationTokenClaims.session_id(@oidc_rp_logout_access_payload)
-    return unless secure_public_id_match?(binding_sid, access_sid)
+    return if access_sid.present? && !secure_public_id_match?(binding_sid, access_sid)
     return unless secure_public_id_match?(binding_sid, public_id)
 
     raw_token

@@ -448,11 +448,13 @@ class BrowserRpAuthenticationTest < ActionController::TestCase
   test "open HTML routes detach a refused credential while JSON routes return unauthorized" do
     cookies.delete(OidcRpBrowserCredentialContract::REFRESH_COOKIE)
     cookies[OidcRpBrowserCredentialContract::ACCESS_COOKIE] = "malformed-access"
+    session[:oidc_pre_sign_in_marker] = "must not survive"
     get :open_probe
 
     assert_response :success
     assert_equal "open", response.body
     assert_empty cookies[OidcRpBrowserCredentialContract::ACCESS_COOKIE].to_s
+    assert_nil session[:oidc_pre_sign_in_marker]
 
     cookies.delete(OidcRpBrowserCredentialContract::REFRESH_COOKIE)
     cookies[OidcRpBrowserCredentialContract::ACCESS_COOKIE] = "malformed-access"

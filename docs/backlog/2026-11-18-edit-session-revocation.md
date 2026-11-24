@@ -84,3 +84,14 @@ Medium priority, low triggering difficulty. Concurrent requests can submit the s
 refresh credential before the generation check at installation. Access can then invalidate the RP
 grant on reuse. Coordinate one in-flight request per session and generation.
 [rp_refresh_committer.rb](../../app/operations/rp_refresh_committer.rb).
+
+## 2026-11-24 Press Edit implementation disposition
+
+The user authorized the Press Edit fixes in Phase 3 of
+[`press-security-hardening`](../../specs/press-security-hardening/spec.md). Sign-out now accepts a
+missing or rejected Access cookie only when a live local session and its bound Refresh credential
+are both present; it commits local revocation before cookie clearing. Refresh dispatch is
+single-flight for one local session, with generation revalidation before installation. The
+confirmation cancel link uses the existing GET home route, and no DELETE `/sign/out` route was
+added. Provider lifetime and event-delivery guarantees listed above remain outside this Press-local
+implementation and the backlog stays open for those items.

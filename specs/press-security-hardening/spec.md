@@ -49,6 +49,24 @@ There are no schema changes. Preserve `:header_or_legacy_token`; do not modify `
 4. Phase 4: unify prefixed-cookie naming and security attributes, add integration and static
    coverage, and run the full final gate.
 
+The Edit RP refresh implementation uses a PostgreSQL session-level advisory lock before reading the
+installed generation. The lock spans dispatch and installation but no row transaction spans the
+network call. A concurrent request for the same local session returns `superseded` before dispatch;
+installation still checks that the session, binding and generation remain valid.
+
+### Phase 3 verification disposition
+
+- AC-3 callback and forced-sign-out resets: `test/integration/edit_org_oidc_callback_test.rb` and
+  `test/controllers/concerns/browser_rp_authentication_test.rb`.
+- AC-3 missing/expired access and mismatched-refresh outcomes:
+  `test/integration/oidc_rp_logout_registered_rp_matrix_test.rb`.
+- AC-3 concurrent refresh dispatch: `test/operations/rp_refresh_logout_concurrency_test.rb`.
+- AC-3 cancel route and browser history headers:
+  `test/controllers/edit/org/sign/outs_controller_test.rb` and the logout integration matrix.
+- Phase gate: RuboCop reports zero offenses; the full Rails suite reports zero failures, errors and
+  skips. Results and revision qualification are in
+  [`Phase 3 evidence`](../../evidence/2026-11-24-edit-session-refresh-hardening-R8K2.md).
+
 Each phase is committed before the next begins. The verification commands are the explicit
 `direnv exec .` commands in the user request; no `direnv allow` is run.
 

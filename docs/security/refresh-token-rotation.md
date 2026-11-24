@@ -7,10 +7,13 @@ token-family policy is owned by that provider and is not asserted here.
 
 ## Local refresh behavior
 
-`RpRefreshCommitter` reserves the current installed generation under the local session and provider
-binding locks, releases those locks before HTTPS, dispatches one refresh request through
-`OidcOpTokenClient`, verifies the returned access token, then reacquires the locks before installing
-the new generation. A concurrent revoke or newer installed generation prevents installation.
+`RpRefreshCommitter` first takes a PostgreSQL session-level advisory lock for the local RP session.
+It then checks the local session and provider binding under short row-lock transactions, records the
+installed generation, and ends each transaction before HTTPS. A concurrent refresh for the same
+session returns `superseded` before contacting the OP. The winning request dispatches once through
+`OidcOpTokenClient`, verifies the returned access token, then reacquires the row locks before
+installing. A concurrent revoke or changed generation prevents installation. The advisory lock is
+released on every return and exception path; no row transaction spans the external request.
 
 The RP does not resend a request whose outcome is indeterminate because the provider may have
 rotated the presented credential. It clears the browser credentials and recovers through a new

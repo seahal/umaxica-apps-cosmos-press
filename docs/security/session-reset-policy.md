@@ -22,8 +22,8 @@ authenticated (defense in depth + temporary state cleaning).
 
 ## Reset points
 
-`reset_session` is limited to the following three privilege transition points and aggregates each
-point into a single choke point that must be passed.
+The established `app` / `com` / `org` lifecycle uses the following three privilege-transition choke
+points. Edit's separated browser RP has additional reset boundaries described below.
 
 | Transition Point | Single Choke Point                                              | Placement                                          |
 | ---------------- | --------------------------------------------------------------- | -------------------------------------------------- |
@@ -34,11 +34,24 @@ point into a single choke point that must be passed.
 Sign-up completion goes through a dedicated sign-in method (`establish_signed_in_session!`), so it
 is covered by the same chokepoint.
 
-For stale sign-out submissions after another tab has already completed logout, the browser no longer
-has the access/refresh cookie state required for an authenticated logout request. The sign-out
-controller lets `authenticate!` reject the request and redirect to sign-in without calling the token
-revoke primitive, resetting the Rails session again, or writing a logout audit event. See
-`docs/security/logout-sequence.md`.
+After another tab completes Edit RP logout, local revocation and cookie deletion make a stale
+submission fail local session validation. If the Access cookie is absent or rejected while the local
+session remains live, `POST /sign/out` may still proceed when the local session cookie and Refresh
+cookie resolve to the same unrevoked OP-session binding. The controller commits local revocation
+before cookie deletion and OP handoff; a missing or mismatched bound Refresh credential does not
+authorize logout. See `docs/security/logout-sequence.md`.
+
+## Edit Browser RP reset boundaries
+
+On a successful Edit RP callback, `OidcCallback#complete_rp_cell_callback!` calls `reset_session`
+only after `RpCallbackCommitter` has committed the local session, and before issuing browser
+credentials. The verified target remains in request-local controller state; pre-sign-in `oidc_*`
+session entries do not cross the boundary. A refused callback does not establish a session.
+
+Forced Edit RP credential refusal clears the Access, Refresh and local session cookies in
+`BrowserRpAuthentication#clear_browser_rp_cookies!`, then resets the Rails session. This reset
+clears pre-authentication workflow state; it does not replace the local database checks or
+revocation that determine whether an RP session is authorized.
 
 ## Ordering constraints
 
@@ -56,10 +69,10 @@ The placement order of `reset_session` upon completion of step-up is a safety re
 
 ## Non-goals
 
-The following routes are outside the scope of this policy. Both go through `log_in`, so
-`reset_session` has already been reached and is safe from fixed attacks.
+The following routes remain outside the original single-chokepoint decision:
 
-- OIDC Direct call to `log_in` for RP login and passkey registration login.
+- Passkey-registration login's direct call to `log_in`. Edit's separated OIDC RP callback uses the
+  separate boundary described above.
 - AAL promotion without going through `consume_step_up_session!` (risk enforcement, self-promotion
   when registering credentials).
 

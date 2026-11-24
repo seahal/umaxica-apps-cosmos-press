@@ -20,6 +20,7 @@ class OidcRpLogoutRegisteredRpMatrixTest < ActionDispatch::IntegrationTest
       end
 
       assert_response :see_other
+      assert_includes response.headers.fetch("Cache-Control"), "no-store"
       query = Rack::Utils.parse_nested_query(URI.parse(response.location).query.to_s)
       client = OidcClientRegistry.find!("edit-org-ww")
 
@@ -47,6 +48,8 @@ class OidcRpLogoutRegisteredRpMatrixTest < ActionDispatch::IntegrationTest
       follow_redirect! while response.redirect?
 
       assert_includes response.headers.fetch("Clear-Site-Data"), '"storage"'
+      assert_includes response.headers.fetch("Clear-Site-Data"), '"cache"'
+      assert_includes response.headers.fetch("Cache-Control"), "no-store"
       get callback.request_uri
 
       assert_response :not_found
@@ -84,5 +87,117 @@ class OidcRpLogoutRegisteredRpMatrixTest < ActionDispatch::IntegrationTest
       assert_equal local_before, cookies[OidcRpBrowserCredentialContract::SESSION_COOKIE]
       assert_nil new_session.reload.revoked_at
     end
+  end
+end
+
+class OidcRpLogoutWithoutAccessCookieTest < ActionDispatch::IntegrationTest
+  self.fixture_table_names = []
+
+  setup do
+    host!(Rails.configuration.x.boot_config.fetch(:hosts).edit_staff.host)
+    https!
+    @cell = RpCellBinding.fetch("rp_edit_org")
+    @client = OidcClientRegistry.find!("edit-org-ww")
+    @issuer = OidcIssuer.for_client(@client)
+    @sid = SecureRandom.urlsafe_base64(24)
+    @refresh_token = "#{@sid}.#{SecureRandom.urlsafe_base64(32)}"
+    @local_session = RpCallbackCommitter.call(
+      cell: @cell, issuer: @issuer, subject: "operator:logout-without-access", sid: @sid,
+      absolute_expires_at: 1.hour.from_now,
+    ).session
+
+    @previous_runtime_environment =
+      %w(UMAXICA_RUNTIME_ROLE UMAXICA_RP_BROWSER_ADMISSION).index_with { |name| ENV[name] }
+    ENV["UMAXICA_RUNTIME_ROLE"] = "#{@cell.connection.tr("_", "-")}-#{@cell.region}"
+    ENV["UMAXICA_RP_BROWSER_ADMISSION"] = "open"
+
+    @previous_jwks_clients = OidcOpJwksClient::CLIENTS.dup
+    OidcOpJwksClient::CLIENTS.clear
+    issuer_id = OidcIssuer.jwt_issuer_id_for_resource_type("operator")
+    jwks_uri = OidcIssuer.jwks_uri("operator").to_s
+    OidcOpJwksClient::CLIENTS[jwks_uri] = OidcOpJwksClient.new(
+      jwks_uri:, fetcher: -> { JitSecurityJwtRegistry.jwks_for(issuer_id).deep_stringify_keys },
+    )
+
+    cookies[OidcRpBrowserCredentialContract::SESSION_COOKIE] = @local_session.public_id
+    cookies[OidcRpBrowserCredentialContract::REFRESH_COOKIE] = @refresh_token
+  end
+
+  teardown do
+    OidcOpJwksClient::CLIENTS.clear
+    @previous_jwks_clients.each { |key, value| OidcOpJwksClient::CLIENTS[key] = value }
+    @previous_runtime_environment.each do |name, value|
+      value.nil? ? ENV.delete(name) : ENV[name] = value
+    end
+  end
+
+  test "missing access cookie uses the bound local session and refresh credential to finish sign-out" do
+    cookies.delete(OidcRpBrowserCredentialContract::ACCESS_COOKIE)
+    calls = []
+    unavailable = OidcOpRevocationClient::Result.new(outcome: :network_unavailable)
+    OidcOpRevocationClient.stub(
+      :revoke, ->(**arguments) {
+        calls << [arguments.fetch(:token), @local_session.reload.revoked_at.present?]
+        unavailable
+      },
+    ) do
+      post "/sign/out?ri=jp"
+    end
+
+    assert_response :see_other
+    assert_equal [[@refresh_token, true]], calls
+    assert_predicate @local_session.reload.revoked_at, :present?
+    assert_empty cookies[OidcRpBrowserCredentialContract::ACCESS_COOKIE].to_s
+    assert_empty cookies[OidcRpBrowserCredentialContract::REFRESH_COOKIE].to_s
+    assert_empty cookies[OidcRpBrowserCredentialContract::SESSION_COOKIE].to_s
+  end
+
+  test "expired access cookie uses the bound local session and refresh credential to finish sign-out" do
+    now = Time.current.to_i
+    issuer_id = OidcIssuer.jwt_issuer_id_for_client(@client)
+    access_token = JitSecurityJwtKeyring.encode(
+      { "iss" => @issuer,
+        "sub" => "operator:logout-without-access",
+        "aud" => [@client.aud],
+        "client_id" => @client.client_id,
+        "sid" => @sid,
+        "jti" => SecureRandom.uuid,
+        "scope" => "openid profile",
+        "iat" => now - 360,
+        "nbf" => now - 360,
+        "exp" => now - 60,
+        AuthenticationContextValue::CLAIM => "normal", },
+      typ: "at+jwt", issuer_id:,
+    )
+    cookies[OidcRpBrowserCredentialContract::ACCESS_COOKIE] = access_token
+    calls = []
+    unavailable = OidcOpRevocationClient::Result.new(outcome: :network_unavailable)
+    OidcOpRevocationClient.stub(
+      :revoke, ->(**arguments) {
+        calls << [arguments.fetch(:token), @local_session.reload.revoked_at.present?]
+        unavailable
+      },
+    ) do
+      post "/sign/out?ri=jp"
+    end
+
+    assert_response :see_other
+    assert_equal [[@refresh_token, true]], calls
+    assert_predicate @local_session.reload.revoked_at, :present?
+    assert_empty cookies[OidcRpBrowserCredentialContract::ACCESS_COOKIE].to_s
+    assert_empty cookies[OidcRpBrowserCredentialContract::REFRESH_COOKIE].to_s
+    assert_empty cookies[OidcRpBrowserCredentialContract::SESSION_COOKIE].to_s
+  end
+
+  test "an unbound refresh credential cannot authorize logout without an access cookie" do
+    cookies.delete(OidcRpBrowserCredentialContract::ACCESS_COOKIE)
+    cookies[OidcRpBrowserCredentialContract::REFRESH_COOKIE] =
+      "#{SecureRandom.urlsafe_base64(24)}.#{SecureRandom.urlsafe_base64(32)}"
+    OidcOpRevocationClient.stub(:revoke, ->(**) { flunk("unbound refresh credential must not reach revocation") }) do
+      post "/sign/out?ri=jp"
+    end
+
+    assert_response :unauthorized
+    assert_nil @local_session.reload.revoked_at
   end
 end

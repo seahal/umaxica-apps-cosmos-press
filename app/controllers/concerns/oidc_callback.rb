@@ -164,6 +164,7 @@ module OidcCallback
     # A logged-out sid (tombstone), a re-bound identity or a reused callback never signs in.
     return render_callback_failure("identity_resolution_failed") unless result.success?
 
+    reset_session
     store_oidc_rp_credentials!(token_response)
     redirect_to(consume_oidc_pt, allow_other_host: false)
   rescue KeyError, ArgumentError

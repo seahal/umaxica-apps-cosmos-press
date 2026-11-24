@@ -41,3 +41,15 @@ decision.
   callback consumes a browser-bound pending flow for `state`.
 - Sign-out: `oidc_rp_logout_launcher.rb:114` resets the session. Forced sign-out paths were not
   reviewed.
+
+## 2026-11-24 scoped implementation disposition
+
+The later user request authorized the Edit RP items in Phase 3 of
+[`press-security-hardening`](../../specs/press-security-hardening/spec.md), not the full
+cross-surface audit above. The Press callback now resets the Rails session after the local RP
+session commits and before browser credentials are issued. Forced Browser RP credential cleanup
+resets the Rails session after clearing the three RP cookies. The sign-out confirmation and redirect
+are no-store; the completion response also clears browser cache and storage. `inertia_rails` is
+absent from `Gemfile` and `Gemfile.lock`. The broader boundary inventory and non-Press surfaces
+remain open. Phase-specific tests and evidence are recorded in the hardening spec and its evidence
+record.
