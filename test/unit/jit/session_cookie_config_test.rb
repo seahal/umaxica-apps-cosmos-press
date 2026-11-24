@@ -29,75 +29,124 @@ module Jit
 
     test "force_secure is false in test" do
       env = ActiveSupport::EnvironmentInquirer.new("test")
+      previous_override = ENV["FORCE_SECURE_COOKIES"]
+      ENV.delete("FORCE_SECURE_COOKIES")
 
       assert_not JitSessionCookieConfig.force_secure?(rails_env: env)
+    ensure
+      if previous_override.nil?
+        ENV.delete("FORCE_SECURE_COOKIES")
+      else
+        ENV["FORCE_SECURE_COOKIES"] = previous_override
+      end
     end
 
     # --- force_secure? in development ---
 
     test "force_secure is false in development" do
       env = ActiveSupport::EnvironmentInquirer.new("development")
+      previous_override = ENV["FORCE_SECURE_COOKIES"]
+      ENV.delete("FORCE_SECURE_COOKIES")
 
       assert_not JitSessionCookieConfig.force_secure?(rails_env: env)
+    ensure
+      if previous_override.nil?
+        ENV.delete("FORCE_SECURE_COOKIES")
+      else
+        ENV["FORCE_SECURE_COOKIES"] = previous_override
+      end
     end
 
     # --- FORCE_SECURE_COOKIES env var ---
 
     test "force_secure is true when FORCE_SECURE_COOKIES=1 in development" do
       env = ActiveSupport::EnvironmentInquirer.new("development")
+      previous_override = ENV["FORCE_SECURE_COOKIES"]
+      ENV["FORCE_SECURE_COOKIES"] = "1"
 
-      with_env("FORCE_SECURE_COOKIES" => "1") do
-        assert JitSessionCookieConfig.force_secure?(rails_env: env)
+      assert JitSessionCookieConfig.force_secure?(rails_env: env)
+    ensure
+      if previous_override.nil?
+        ENV.delete("FORCE_SECURE_COOKIES")
+      else
+        ENV["FORCE_SECURE_COOKIES"] = previous_override
       end
     end
 
-    test "force_secure is false when FORCE_SECURE_COOKIES=1 in test" do
+    test "force_secure is true when FORCE_SECURE_COOKIES=1 in test" do
       env = ActiveSupport::EnvironmentInquirer.new("test")
+      previous_override = ENV["FORCE_SECURE_COOKIES"]
+      ENV["FORCE_SECURE_COOKIES"] = "1"
 
-      with_env("FORCE_SECURE_COOKIES" => "1") do
-        assert_not JitSessionCookieConfig.force_secure?(rails_env: env)
+      assert JitSessionCookieConfig.force_secure?(rails_env: env)
+    ensure
+      if previous_override.nil?
+        ENV.delete("FORCE_SECURE_COOKIES")
+      else
+        ENV["FORCE_SECURE_COOKIES"] = previous_override
       end
     end
 
-    # --- non-local host detection ---
+    # --- non-local environment defaults ---
 
-    test "force_secure is false with 127.x host in production-like staging" do
+    test "force_secure remains true in production when the override is 0" do
       env = ActiveSupport::EnvironmentInquirer.new("production")
+      previous_override = ENV["FORCE_SECURE_COOKIES"]
+      ENV["FORCE_SECURE_COOKIES"] = "0"
 
       assert JitSessionCookieConfig.force_secure?(rails_env: env),
-             "production always forces secure regardless of host"
+             "production remains secure when the local override is disabled"
+    ensure
+      if previous_override.nil?
+        ENV.delete("FORCE_SECURE_COOKIES")
+      else
+        ENV["FORCE_SECURE_COOKIES"] = previous_override
+      end
     end
 
     test "force_secure is true outside development and test without env override" do
       env = ActiveSupport::EnvironmentInquirer.new("staging")
+      previous_override = ENV["FORCE_SECURE_COOKIES"]
+      ENV.delete("FORCE_SECURE_COOKIES")
 
-      with_env("FORCE_SECURE_COOKIES" => nil) do
-        assert JitSessionCookieConfig.force_secure?(rails_env: env)
-      end
-    end
-
-    test "force_secure is true with non-local host in staging" do
-      env = ActiveSupport::EnvironmentInquirer.new("staging")
-
-      with_env("FORCE_SECURE_COOKIES" => nil) do
-        assert JitSessionCookieConfig.force_secure?(rails_env: env)
-      end
-    end
-
-    private
-
-    def with_env(vars)
-      original = {}
-      vars.each_key { |key| original[key] = ENV[key] }
-
-      vars.each do |key, value|
-        value.nil? ? ENV.delete(key) : ENV[key] = value
-      end
-
-      yield
+      assert JitSessionCookieConfig.force_secure?(rails_env: env)
     ensure
-      original.each do |key, value|
-        value.nil? ? ENV.delete(key) : ENV[key] = value
+      if previous_override.nil?
+        ENV.delete("FORCE_SECURE_COOKIES")
+      else
+        ENV["FORCE_SECURE_COOKIES"] = previous_override
+      end
+    end
+
+    test "force_secure remains true in staging when the override is 0" do
+      env = ActiveSupport::EnvironmentInquirer.new("staging")
+      previous_override = ENV["FORCE_SECURE_COOKIES"]
+      ENV["FORCE_SECURE_COOKIES"] = "0"
+
+      assert JitSessionCookieConfig.force_secure?(rails_env: env)
+    ensure
+      if previous_override.nil?
+        ENV.delete("FORCE_SECURE_COOKIES")
+      else
+        ENV["FORCE_SECURE_COOKIES"] = previous_override
+      end
+    end
+
+    test "force_secure rejects an unsupported override" do
+      previous_override = ENV["FORCE_SECURE_COOKIES"]
+      ENV["FORCE_SECURE_COOKIES"] = "true"
+
+      error =
+        assert_raises(ArgumentError) do
+          JitSessionCookieConfig.force_secure?(rails_env: ActiveSupport::EnvironmentInquirer.new("test"))
+        end
+
+      assert_equal "FORCE_SECURE_COOKIES must be 0 or 1", error.message
+    ensure
+      if previous_override.nil?
+        ENV.delete("FORCE_SECURE_COOKIES")
+      else
+        ENV["FORCE_SECURE_COOKIES"] = previous_override
       end
     end
   end

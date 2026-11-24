@@ -23,10 +23,14 @@ Applies to session establishment, pending sign-in and revocation on the Edit org
   issuing browser credentials, so pre-sign-in `oidc_*` values do not survive. Forced RP credential
   refusal clears the RP credential cookies and resets the Rails session; database session and
   binding checks remain authoritative for authentication.
+- SESSION-9: Edit's Rails session and RP credential cookies use one secure-mode predicate for
+  `__Host-` names and the `Secure` attribute. Every prefixed cookie, including deletions, has
+  `Secure`, `Path=/`, and no `Domain` in development, test, staging, and production modes.
 
 Sources: [root-login boundary](../../adr/root-login-establishment-boundary.md),
 [session issuance rule](../../.agents/harnesses/rules/project/session-issuance.mdc), and
-[DPoP behavior](../architecture/dpop.md). Local DBSC HTTP registration and verification routes were
-retired on 2026-11-10; the remaining token columns are covered by the surface hard-reset model
-inventory. Implementation paths and test inventory remain in those sources; this list records no
-test result.
+[DPoP behavior](../architecture/dpop.md), [cookie scope](../security/cookie-domain-scope.md), and
+[session/token hardening](../../adr/session-token-hardening-baseline.md). Local DBSC HTTP
+registration and verification routes were retired on 2026-11-10; the remaining token columns are
+covered by the surface hard-reset model inventory. Implementation paths and test inventory remain in
+those sources; this list records no test result.

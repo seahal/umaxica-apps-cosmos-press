@@ -36,3 +36,13 @@ Done when: both are derived from one predicate.
 Add a check, such as a lint or a test, that rejects bare credential cookie literals (`"auth_sid"`,
 `"session"` and similar) outside the naming helpers. It must also reject `domain:` or non-root
 `path:` on prefixed cookies.
+
+## 2026-11-24 Press Edit implementation disposition
+
+`JitSessionCookieConfig.force_secure?` now controls both session/RP cookie names and their `Secure`
+attributes. Development and test remain unprefixed by default and can exercise secure mode with
+`FORCE_SECURE_COOKIES=1`; all other environments remain secure by default. The repository defines
+`CoreCookieOptions` but has no `BrowserCookieOptions` implementation. Edit sign-in, refresh,
+sign-out and deletion are covered by a forced-secure integration test, and a static invariant guards
+cookie name literals and scope options. The release-path test result is recorded in the Phase 4
+evidence.

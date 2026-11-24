@@ -10,19 +10,19 @@ module OidcRpCookieName
 
   module_function
 
-  def access(production: JitSessionCookieConfig.force_secure?)
-    with_host_prefix(ACCESS_BASENAME, production: production)
+  def access(force_secure: JitSessionCookieConfig.force_secure?)
+    with_host_prefix(ACCESS_BASENAME, force_secure: force_secure)
   end
 
-  def refresh(production: JitSessionCookieConfig.force_secure?)
-    with_host_prefix(REFRESH_BASENAME, production: production)
+  def refresh(force_secure: JitSessionCookieConfig.force_secure?)
+    with_host_prefix(REFRESH_BASENAME, force_secure: force_secure)
   end
 
-  def session(production: JitSessionCookieConfig.force_secure?)
-    with_host_prefix(SESSION_BASENAME, production: production)
+  def session(force_secure: JitSessionCookieConfig.force_secure?)
+    with_host_prefix(SESSION_BASENAME, force_secure: force_secure)
   end
 
-  def with_host_prefix(basename, production:)
-    production ? "#{HOST_COOKIE_PREFIX}#{basename}" : basename
+  def with_host_prefix(basename, force_secure:)
+    force_secure ? "#{HOST_COOKIE_PREFIX}#{basename}" : basename
   end
 end

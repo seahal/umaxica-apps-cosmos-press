@@ -67,6 +67,26 @@ installation still checks that the session, binding and generation remain valid.
   skips. Results and revision qualification are in
   [`Phase 3 evidence`](../../evidence/2026-11-24-edit-session-refresh-hardening-R8K2.md).
 
+### Phase 4 verification disposition
+
+- AC-4 shared predicate and environment behavior: `test/unit/jit/session_cookie_config_test.rb`,
+  `test/unit/core/cookie_options_test.rb`, and
+  `test/unit/oidc_rp_browser_credential_contract_test.rb`.
+- AC-4 forced-secure Edit sign-in, refresh, sign-out and deletion attributes:
+  `test/integration/edit_org_oidc_callback_test.rb`, executed with `FORCE_SECURE_COOKIES=1` set
+  before Rails boots.
+- AC-4 literal-name and prefixed scope guards:
+  `test/security/invariants/host_cookie_contract_invariant_test.rb`.
+- Phase gate and full final verification results are recorded in
+  [`Phase 4 evidence`](../../evidence/2026-11-24-host-cookie-prefix-parity-C7N4.md).
+- AC-5 RuboCop, `bun run check`, the exact Brakeman command and the full Rails suite passed after
+  all four phase commits; results are recorded in Phase 4 evidence.
+- AC-2 runtime middleware inspection passed in test. Development middleware boot stopped in the
+  development-only `hotwire-spark` dependency with an uninitialized
+  `ActionCable::Server::Broadcasting` constant. Production middleware boot stopped at the explicit
+  production-database guard. The development and production effective stacks remain unverified, so
+  this spec stays implementing pending those environments.
+
 Each phase is committed before the next begins. The verification commands are the explicit
 `direnv exec .` commands in the user request; no `direnv allow` is run.
 

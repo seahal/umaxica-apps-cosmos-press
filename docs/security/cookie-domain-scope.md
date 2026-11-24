@@ -8,16 +8,23 @@ provider hosts and are not issued or read by Press.
 
 Edit stores its external OIDC credentials in the host-only RP cookie slots:
 
-| Role                    | Production name     | Development name |
-| ----------------------- | ------------------- | ---------------- |
-| Access                  | `__Host-rp-access`  | `rp-access`      |
-| Refresh                 | `__Host-rp-refresh` | `rp-refresh`     |
-| Local RP session handle | `__Host-rp-session` | `rp-session`     |
+| Role                    | Secure-cookie mode name | Development/test default name |
+| ----------------------- | ----------------------- | ----------------------------- |
+| Access                  | `__Host-rp-access`      | `rp-access`                   |
+| Refresh                 | `__Host-rp-refresh`     | `rp-refresh`                  |
+| Local RP session handle | `__Host-rp-session`     | `rp-session`                  |
 
 The cookies use `Path=/`, `HttpOnly`, and `SameSite=Lax`; they do not set `Domain`. Secure contexts
-use the `__Host-` prefix and `Secure`. Expiries for access and refresh cookies come from the OIDC
+use the `__Host-` prefix and `Secure`. `JitSessionCookieConfig.force_secure?` controls both the name
+and `Secure` attribute: secure mode is on outside development and test, and `FORCE_SECURE_COOKIES=1`
+can enable it in either local environment. Every prefixed Set-Cookie, including deletions, keeps
+`Secure`, `Path=/`, and no `Domain`. Expiries for access and refresh cookies come from the OIDC
 token response. The opaque RP session cookie expires with its local RP session. The implementation
-is in `OidcRpBrowserCredentialContract` and `OidcRpCookieName`.
+is in `JitSessionCookieConfig`, `OidcRpCookieName`, and `OidcRpBrowserCredentialContract`.
+
+The Rails session cookie uses the same predicate. When secure mode is on its name is
+`__Host-session`; otherwise development and test use `session`. Rails' cookie store keeps the
+session host-only and uses its root path.
 
 ## Preference cookies
 

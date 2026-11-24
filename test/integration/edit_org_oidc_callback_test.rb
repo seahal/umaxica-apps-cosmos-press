@@ -9,7 +9,11 @@ class EditOrgOidcCallbackTest < ActionDispatch::IntegrationTest
     host!("edit.umaxica.org")
     https!
     @previous_jwks_clients = OidcOpJwksClient::CLIENTS.dup
-    install_rp_cell_operator_jwks_client!
+    jwks_uri = OidcIssuer.jwks_uri("operator").to_s
+    issuer_id = OidcIssuer.jwt_issuer_id_for_resource_type("operator")
+    OidcOpJwksClient::CLIENTS[jwks_uri] = OidcOpJwksClient.new(
+      jwks_uri:, fetcher: -> { JitSecurityJwtRegistry.jwks_for(issuer_id).deep_stringify_keys },
+    )
     @client = OidcClientRegistry.find!("edit-org-ww")
     @issuer = OidcIssuer.for_client(@client)
   end
@@ -48,6 +52,147 @@ class EditOrgOidcCallbackTest < ActionDispatch::IntegrationTest
     assert_predicate cookies[OidcRpBrowserCredentialContract::SESSION_COOKIE], :present?
     assert_nil session[:oidc_pre_sign_in_marker]
     assert_empty session.keys.grep(/\Aoidc_/)
+  end
+
+  test "Edit sign-in refresh and sign-out preserve forced __Host cookie attributes" do
+    cell = RpCellBinding.fetch("rp_edit_org")
+    runtime_environment = %w(UMAXICA_RUNTIME_ROLE UMAXICA_RP_BROWSER_ADMISSION).index_with { |name| ENV[name] }
+    ENV["UMAXICA_RUNTIME_ROLE"] = "#{cell.connection.tr("_", "-")}-#{cell.region}"
+    ENV["UMAXICA_RP_BROWSER_ADMISSION"] = "open"
+
+    begin
+      set_cookie_headers = []
+      post("/sign", params: { ri: "jp", target_link_uri: "/dashboard" })
+
+      assert_response :see_other
+      set_cookie_headers.concat(
+        Array(response.headers[Rack::SET_COOKIE]).flat_map { |header| header.to_s.split("\n") },
+      )
+      authorization = Rack::Utils.parse_nested_query(URI.parse(response.location).query.to_s)
+      now = Time.current.utc
+      subject = "operator:host-cookie-parity"
+      sid = SecureRandom.urlsafe_base64(24)
+      issuer_id = OidcIssuer.jwt_issuer_id_for_client(@client)
+      expired_access = JitSecurityJwtKeyring.encode(
+        { "iss" => @issuer,
+          "sub" => subject,
+          "aud" => [@client.aud],
+          "client_id" => @client.client_id,
+          "sid" => sid,
+          "jti" => SecureRandom.uuid,
+          "scope" => "openid profile",
+          "iat" => now.to_i - 360,
+          "nbf" => now.to_i - 360,
+          "exp" => now.to_i - 60,
+          AuthenticationContextValue::CLAIM => "normal", },
+        typ: "at+jwt", issuer_id:,
+      )
+      id_token = JitSecurityJwtKeyring.encode(
+        { "iss" => @issuer,
+          "sub" => subject,
+          "aud" => [@client.client_id],
+          "exp" => now.to_i + 300,
+          "iat" => now.to_i,
+          "nbf" => now.to_i,
+          "jti" => SecureRandom.uuid,
+          "typ" => "id-token+jwt",
+          "act" => "operator",
+          "sid" => sid,
+          "nonce" => authorization.fetch("nonce"),
+          "acr" => "aal1",
+          "auth_time" => now.to_i - 60, },
+        typ: "id-token+jwt", issuer_id:,
+      )
+      token_response = {
+        access_token: expired_access,
+        refresh_token: "#{sid}.#{SecureRandom.urlsafe_base64(32)}",
+        id_token:,
+        expires_in: 300,
+        refresh_token_expires_in: 3600,
+      }
+      authorization_result = OidcOpTokenClient::Result.new(
+        outcome: :success, token_response:, error: nil,
+      )
+      OidcOpTokenClient.stub(:authorization_code, ->(**) { authorization_result }) do
+        get(
+          "/oidc/callback",
+          params: { state: authorization.fetch("state"), iss: @issuer, code: "host-cookie-code" },
+        )
+      end
+
+      assert_response :found
+      set_cookie_headers.concat(
+        Array(response.headers[Rack::SET_COOKIE]).flat_map { |header| header.to_s.split("\n") },
+      )
+      local_session = RpEditOrgSession.find_by!(public_id: cookies[OidcRpBrowserCredentialContract::SESSION_COOKIE])
+      refreshed_at = Time.current.utc
+      refreshed_access = JitSecurityJwtKeyring.encode(
+        { "iss" => @issuer,
+          "sub" => subject,
+          "aud" => [@client.aud],
+          "client_id" => @client.client_id,
+          "sid" => sid,
+          "jti" => SecureRandom.uuid,
+          "scope" => "openid profile",
+          "iat" => refreshed_at.to_i,
+          "nbf" => refreshed_at.to_i,
+          "exp" => refreshed_at.to_i + 300,
+          AuthenticationContextValue::CLAIM => "normal", },
+        typ: "at+jwt", issuer_id:,
+      )
+      refreshed_token_response = {
+        access_token: refreshed_access,
+        refresh_token: "#{sid}.#{SecureRandom.urlsafe_base64(32)}",
+        expires_in: 300,
+        refresh_token_expires_in: 3600,
+      }
+      refresh_result = OidcOpTokenClient::Result.new(
+        outcome: :success, token_response: refreshed_token_response, error: nil,
+      )
+      OidcOpTokenClient.stub(:refresh, ->(**) { refresh_result }) { get("/dashboard") }
+
+      assert_response :success
+      set_cookie_headers.concat(
+        Array(response.headers[Rack::SET_COOKIE]).flat_map { |header| header.to_s.split("\n") },
+      )
+      revocation_result = OidcOpRevocationClient::Result.new(outcome: :network_unavailable)
+      OidcOpRevocationClient.stub(:revoke, ->(**) { revocation_result }) do
+        post("/sign/out", params: { ri: "jp" })
+      end
+
+      assert_response :see_other
+      assert_predicate local_session.reload.revoked_at, :present?
+      set_cookie_headers.concat(
+        Array(response.headers[Rack::SET_COOKIE]).flat_map { |header| header.to_s.split("\n") },
+      )
+
+      host_cookie_headers = set_cookie_headers.grep(/\A__Host-/)
+      if JitSessionCookieConfig.force_secure?
+        assert_equal %w(__Host-rp-access __Host-rp-refresh __Host-rp-session __Host-session).sort,
+                     host_cookie_headers.map { |header| header.split("=", 2).first }.uniq.sort
+
+        host_cookie_headers.each do |header|
+          assert_match(/(?:\A|;)\s*Secure(?:;|\z)/i, header)
+          assert_match(/(?:\A|;)\s*Path=\/(?:;|\z)/i, header)
+          assert_no_match(/(?:\A|;)\s*Domain=/i, header)
+        end
+
+        deleted_host_cookies =
+          host_cookie_headers.filter_map do |header|
+            name, value = header.split(";", 2).first.split("=", 2)
+            name if value.blank?
+          end
+
+        assert_equal %w(__Host-rp-access __Host-rp-refresh __Host-rp-session).sort,
+                     deleted_host_cookies.uniq.sort
+      else
+        assert_empty host_cookie_headers
+      end
+    ensure
+      runtime_environment.each do |name, value|
+        value.nil? ? ENV.delete(name) : ENV[name] = value
+      end
+    end
   end
 
   test "wrong authorization response issuer stops before code exchange and persists no session" do

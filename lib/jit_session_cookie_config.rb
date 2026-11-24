@@ -4,16 +4,17 @@
 module JitSessionCookieConfig
   module_function
 
-  # Determines whether to force secure cookie settings.
-  # Returns true outside development/test, or when FORCE_SECURE_COOKIES=1.
+  # Determines the shared cookie-name and Secure-attribute mode.
+  # Non-local environments are secure by default; development and test can force it on.
   def force_secure?(rails_env: Rails.env)
-    return false if rails_env.test?
+    override = ENV["FORCE_SECURE_COOKIES"]
+    default_secure = !rails_env.development? && !rails_env.test?
 
-    return true if rails_env.production?
-    return true if ENV["FORCE_SECURE_COOKIES"] == "1"
-    return true unless rails_env.development?
-
-    false
+    case override
+    when "1" then true
+    when nil, "0" then default_secure
+    else raise ArgumentError, "FORCE_SECURE_COOKIES must be 0 or 1"
+    end
   end
 
   # Returns the session cookie key based on secure mode.

@@ -5,10 +5,10 @@ require "test_helper"
 
 class OidcRpBrowserCredentialContractTest < ActiveSupport::TestCase
   test "RP cookie names follow the local contract" do
-    assert_equal "__Host-rp-access", OidcRpCookieName.access(production: true)
-    assert_equal "__Host-rp-refresh", OidcRpCookieName.refresh(production: true)
-    assert_equal "rp-access", OidcRpCookieName.access(production: false)
-    assert_equal "rp-refresh", OidcRpCookieName.refresh(production: false)
+    assert_equal "__Host-rp-access", OidcRpCookieName.access(force_secure: true)
+    assert_equal "__Host-rp-refresh", OidcRpCookieName.refresh(force_secure: true)
+    assert_equal "rp-access", OidcRpCookieName.access(force_secure: false)
+    assert_equal "rp-refresh", OidcRpCookieName.refresh(force_secure: false)
   end
 
   test "RP cookie flags and expiries come from the token response" do
