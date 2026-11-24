@@ -98,3 +98,15 @@ environment. Record the deployment revision and origin protections before changi
 classification. [Current inventory](../security/public-entrypoints.md#L8) ·
 [Inventory filter](../../test/unit/security/public_entrypoint_inventory_test.rb#L75) ·
 [Health policy](../operations/health-check.md#L13)
+
+## 2026-11-20 review follow-up
+
+Static review of `971e5e7482d66b2a537e80d88459b33c9ba7e267` with local changes. Deployment
+reachability, runtime exploitation and remediation were unverified.
+
+### Publishing management availability
+
+The current authority callback returns 503 before all management actions, including publishing and
+withdrawal, pending the external authorization and author identity contracts. Implement those
+contracts before enabling management.
+[publishing_authority_api_endpoint.rb](../../app/controllers/concerns/publishing_authority_api_endpoint.rb).

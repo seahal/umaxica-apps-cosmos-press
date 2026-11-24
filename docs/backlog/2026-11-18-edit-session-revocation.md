@@ -65,3 +65,22 @@ Sources for the table include
   [Operator restore](2026-10-22-pre-stop-jwt-accepted-after-operator-restore.md),
   [cancelled OP logout](2026-10-26-rp-grant-alive-after-cancelled-op-logout.md),
   [development logout delivery](2026-10-27-backchannel-logout-unverifiable-in-development.md).
+
+## 2026-11-20 review follow-up
+
+Static review of `971e5e7482d66b2a537e80d88459b33c9ba7e267` with local changes. Deployment
+reachability, runtime exploitation and remediation were unverified.
+
+### Edit sign-out after access expiry
+
+Medium priority, low difficulty. The sign-out request can return 401 before revocation while a live
+session still has a usable refresh credential. Validate the locally bound refresh credential for
+revocation and ensure the local session is revoked.
+[oidc_rp_logout_launcher.rb](../../app/controllers/concerns/oidc_rp_logout_launcher.rb).
+
+### Concurrent RP refresh
+
+Medium priority, low triggering difficulty. Concurrent requests can submit the same single-use
+refresh credential before the generation check at installation. Access can then invalidate the RP
+grant on reuse. Coordinate one in-flight request per session and generation.
+[rp_refresh_committer.rb](../../app/operations/rp_refresh_committer.rb).

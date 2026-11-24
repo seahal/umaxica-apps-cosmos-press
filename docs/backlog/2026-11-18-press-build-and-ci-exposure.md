@@ -42,3 +42,14 @@ by commit, and identify who would maintain those pins. If browser JS or an asset
 introduced, inspect the final public artifact list for maps and source content. The README lists no
 CD system. Branch protection, workflow enforcement, the actual asset publisher and retained logs
 were unverified. [Infrastructure inventory](../../README.md#infrastructure)
+
+## 2026-11-20 review follow-up
+
+Static review of `971e5e7482d66b2a537e80d88459b33c9ba7e267` with local changes. Deployment
+reachability, runtime exploitation and remediation were unverified.
+
+### Missing container build inputs
+
+Release blocker. The Containerfile copies two TypeScript configuration files that are absent from
+the tree. Update the COPY inputs to match the existing configuration and verify a clean production
+image build. [Containerfile](../../Containerfile).

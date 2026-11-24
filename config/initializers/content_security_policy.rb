@@ -64,14 +64,29 @@ Rails.application.configure do
     # You may need to enable this in production as well depending on your setup.
     #    policy.script_src *policy.script_src, :blob if Rails.env.test?
 
-    policy.style_src(:self, :https)
+    asset_origin =
+      begin
+        raw_asset_host = config.asset_host.to_s.strip
+        if raw_asset_host.present?
+          uri = URI.parse(raw_asset_host.include?("://") ? raw_asset_host : "https://#{raw_asset_host}")
+          if uri.host.present?
+            port = (uri.port && [80, 443].exclude?(uri.port)) ? ":#{uri.port}" : ""
+            "#{uri.scheme}://#{uri.host}#{port}"
+          end
+        end
+      rescue URI::InvalidURIError
+        nil
+      end
+    style_sources = [:self, *([asset_origin] if asset_origin.present?)]
+
+    policy.style_src(*style_sources)
     # Allow @vite/client to hot reload style changes in development
     #    policy.style_src *policy.style_src, :unsafe_inline if Rails.env.development?
 
     # Allow @vite/client to hot reload style changes in development
     #    policy.style_src *policy.style_src, :unsafe_inline if Rails.env.development?
 
-    policy.style_src_elem(:self, :https)
+    policy.style_src_elem(*style_sources)
     # The retained surfaces do not create Web Workers or register service workers.
     policy.worker_src(:none)
 

@@ -2,7 +2,7 @@
 
 source "https://rubygems.org", cooldown: 3
 
-ruby "4.0.9"
+ruby "4.0.10"
 
 # Type signatures for Ruby libraries.
 gem "rbs", "~> 4.0", require: false

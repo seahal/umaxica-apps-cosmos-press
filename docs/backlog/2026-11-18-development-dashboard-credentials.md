@@ -32,3 +32,15 @@ access. Include both the origin and the edge in that decision. The separate hist
 concerns an earlier incident.
 [Credential provisioning backlog](2026-11-10-secrets-from-credentials-only.md) ·
 [Earlier disclosure record](2026-11-11-credential-exposure-disclosure.md)
+
+## 2026-11-20 review follow-up
+
+Static review of `971e5e7482d66b2a537e80d88459b33c9ba7e267` with local changes. Deployment
+reachability, runtime exploitation and remediation were unverified.
+
+### Fixed Flipper credentials
+
+High priority when the dashboard is reachable outside the trusted operator boundary. Tracked
+development defaults can authorize feature flag changes when effective. Difficulty is low under
+those conditions. Provision unique credentials and rotate previously effective defaults. Ingress
+policy and overrides were unverified. [flipper.rb](../../config/routes/flipper.rb).

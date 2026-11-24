@@ -133,3 +133,15 @@ The environment variables `APP_ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`,
 Rails-standard encryption replaces them, elsewhere together with the identity models. Delete them
 from every `.env*` template, Compose file, CI workflow and document in the same change, and confirm
 no code reads them afterwards.
+
+## 2026-11-20 review follow-up
+
+Static review of `971e5e7482d66b2a537e80d88459b33c9ba7e267` with local changes. Deployment
+reachability, runtime exploitation and remediation were unverified.
+
+### Tracked development key defaults
+
+Medium priority. Development cryptographic and OTP verifier defaults remain in the tracked
+environment configuration. The Access verifier was confirmed to consume its environment key. Impact
+depends on actual configuration and access to persisted data. Provision distinct keys for shared
+environments and account for existing encrypted data and pending challenges during rotation.

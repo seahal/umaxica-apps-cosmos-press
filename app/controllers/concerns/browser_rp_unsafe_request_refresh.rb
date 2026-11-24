@@ -45,7 +45,7 @@ module BrowserRpUnsafeRequestRefresh
     fetch_site = request.headers["Sec-Fetch-Site"].to_s.downcase
     return true if fetch_site.blank?
 
-    %w(same-origin same-site).include?(fetch_site)
+    fetch_site == "same-origin"
   end
 
   def browser_rp_origin_allowed?
