@@ -22,7 +22,7 @@ class RpRefreshCommitterTest < ActiveSupport::TestCase
 
     assert_predicate result, :installed?
     assert_equal 1, @session.reload.installed_generation
-    assert_equal Digest::SHA256.hexdigest("jti-1"), @session.current_access_jti_digest
+    assert_equal InternalDigest.hexdigest("jti-1"), @session.current_access_jti_digest
   end
 
   test "only the standard refresh grant parameters are sent to the OP" do

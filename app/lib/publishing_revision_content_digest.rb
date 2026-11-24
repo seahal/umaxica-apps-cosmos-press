@@ -1,7 +1,7 @@
 # typed: false
 # frozen_string_literal: true
 
-# SHA-256 hex digest of a Publishing revision's content snapshot.
+# SHA3-256 hex digest of a Publishing revision's content snapshot.
 #
 # There was no production digest implementation; this is the application
 # convention for a new EntryRevision created by ReviseEntryOperation.
@@ -29,7 +29,7 @@ class PublishingRevisionContentDigest
   public
 
   def call
-    Digest::SHA256.hexdigest(JSON.generate(canonical_payload))
+    InternalDigest.hexdigest(JSON.generate(canonical_payload))
   end
 
   private

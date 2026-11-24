@@ -147,11 +147,11 @@ class JumpRtReturnVerifier
   end
 
   def cache_key
-    "jump_rt:return_jwks:#{Digest::SHA256.hexdigest(jwks_url)}"
+    "jump_rt:return_jwks:#{InternalDigest.hexdigest(jwks_url)}"
   end
 
   def negative_cache_key(kid)
-    "jump_rt:return_jwks:negative:#{Digest::SHA256.hexdigest("#{jwks_url}:#{kid}")}"
+    "jump_rt:return_jwks:negative:#{InternalDigest.hexdigest("#{jwks_url}:#{kid}")}"
   end
 
   def negative_kid_cached?(kid)

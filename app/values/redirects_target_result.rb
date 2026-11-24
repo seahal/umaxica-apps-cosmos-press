@@ -24,6 +24,6 @@ RedirectsTargetResult =
     def self.digest_unsafe_value(value)
       return nil if value.nil?
 
-      OpenSSL::Digest::SHA256.hexdigest(value.to_s)
+      InternalDigest.hexdigest(value.to_s)
     end
   end

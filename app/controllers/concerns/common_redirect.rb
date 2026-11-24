@@ -264,8 +264,8 @@ module CommonRedirect
         dst: dst,
         rt_length: token.to_s.bytesize,
         rt_parts: token.to_s.split(".").size,
-        rt_digest12: Digest::SHA256.hexdigest(token.to_s)[0, 12],
-        target_url_digest: Digest::SHA256.hexdigest(url.to_s)[0, 12],
+        rt_digest12: InternalDigest.hexdigest(token.to_s)[0, 12],
+        target_url_digest: InternalDigest.hexdigest(url.to_s)[0, 12],
         referer_digest12: digest12(referer),
         user_agent_digest12: digest12(user_agent),
         remote_ip_digest12: digest12(remote_ip),
@@ -290,7 +290,7 @@ module CommonRedirect
         dst: dst,
         reason: reason,
         gateway_failure: gateway_failure,
-        target_url_digest: Digest::SHA256.hexdigest(url.to_s)[0, 12],
+        target_url_digest: InternalDigest.hexdigest(url.to_s)[0, 12],
       ),
     )
   end
@@ -299,7 +299,7 @@ module CommonRedirect
     raw = value.to_s
     return nil if raw.blank?
 
-    Digest::SHA256.hexdigest(raw)[0, 12]
+    InternalDigest.hexdigest(raw)[0, 12]
   end
 
   def log_redirect_target_failure(result)

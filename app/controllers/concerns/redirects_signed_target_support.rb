@@ -5,7 +5,7 @@ module RedirectsSignedTargetSupport
   extend ActiveSupport::Concern
 
   SIGNED_TARGET_SECRET_LENGTH = 32
-  SIGNED_TARGET_DIGEST = "SHA256"
+  SIGNED_TARGET_DIGEST = InternalDigest::ALGORITHM
 
   private
 

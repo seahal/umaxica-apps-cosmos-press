@@ -5,9 +5,10 @@ require_relative "boot"
 
 require "ipaddr"
 
-# Load the Rails components this application uses without Action Mailbox. The mailbox railtie
-# contributes inbound-provider and development-conductor routes to every host even though this app
-# only sends mail; those endpoints are not an application surface.
+# Load the Rails components this application uses without Action Mailbox or Action Cable.
+# Action Mailbox contributes inbound-provider and development-conductor routes to every host even
+# though this app only sends mail, and Action Cable mounts `/cable` even though this app defines
+# no channels or WebSocket clients; neither endpoint is an application surface.
 require "rails"
 %w(
   active_record/railtie
@@ -16,7 +17,6 @@ require "rails"
   action_view/railtie
   action_mailer/railtie
   active_job/railtie
-  action_cable/engine
   action_text/engine
   rails/test_unit/railtie
 ).each { |railtie| require railtie }

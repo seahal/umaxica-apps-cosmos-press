@@ -22,7 +22,7 @@ class StepUpObservabilityDigest
       raise ArgumentError, "#{kind} identifier is blank" unless identifier.is_a?(String) && identifier.present?
 
       key = Rails.application.key_generator.generate_key(KEY_SALT, 32)
-      OpenSSL::HMAC.hexdigest("SHA256", key, JSON.generate([kind, identifier]))[0, REFERENCE_HEX_LENGTH]
+      InternalDigest.hmac_hexdigest(key, JSON.generate([kind, identifier]))[0, REFERENCE_HEX_LENGTH]
     end
   end
 end

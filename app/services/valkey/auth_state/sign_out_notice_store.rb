@@ -67,7 +67,7 @@ module Valkey
       def storage_key(raw_id)
         raise ArgumentError, "sign-out notice id is blank" if raw_id.to_s.blank?
 
-        @connection.key(Digest::SHA256.hexdigest(raw_id.to_s))
+        @connection.key(InternalDigest.hexdigest(raw_id.to_s))
       end
 
       private

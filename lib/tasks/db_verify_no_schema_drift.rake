@@ -24,7 +24,7 @@ module SchemaDriftVerification
   end
 
   def normalize_roles(sql, database:)
-    expected = Digest::SHA256.hexdigest(database)[0, 12] unless database.nil?
+    expected = InternalDigest.hexdigest(database)[0, 12] unless database.nil?
     sql.gsub(/\bumaxica_(app|com|org)_(email|telephone)_hmac_definer_([0-9a-f]{12})\b/) do
       role = Regexp.last_match
       if !database.nil? && role[3] != expected

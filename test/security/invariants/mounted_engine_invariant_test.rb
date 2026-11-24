@@ -61,9 +61,6 @@ module Security
       # Every mounted Rack app, with the control that stands in for the application
       # authorization stack it bypasses. Adding an entry here is a security review.
       REVIEWED_MOUNTS = {
-        # Rails mounts the ActionCable server by default. The application defines no
-        # channels and no Connection class, so there is no reachable subscription.
-        "/cable" => "ActionCable::Server::Base",
         # Feature-flag UI on its dedicated hosts (config/routes/flipper.rb). Guarded by
         # Rack::Auth::Basic, which fails closed when credentials are unset.
         "flipper-press.umaxica.dev /" => "Rack::Auth::Basic",

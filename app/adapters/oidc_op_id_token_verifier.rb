@@ -73,7 +73,7 @@ class OidcOpIdTokenVerifier
   def require_digest(value)
     return value if value.is_a?(String) && value.match?(/\A[0-9a-f]{64}\z/)
 
-    raise ArgumentError, "expected_nonce_digest must be a lowercase SHA-256 digest"
+    raise ArgumentError, "expected_nonce_digest must be a lowercase SHA3-256 digest"
   end
 
   def require_string(value, name)
@@ -184,7 +184,7 @@ class OidcOpIdTokenVerifier
     return false unless value.is_a?(String) && value.present?
 
     expected = expected_nonce_digest || expected_nonce
-    actual = expected_nonce_digest ? Digest::SHA256.hexdigest(value) : value
+    actual = expected_nonce_digest ? InternalDigest.hexdigest(value) : value
     secure_equal?(actual, expected)
   end
 

@@ -69,7 +69,7 @@ class OidcJwksRefetchLimiter
     end
 
     def issuer_key(jwks_uri)
-      Digest::SHA256.hexdigest(jwks_uri.to_s)[0, 32]
+      InternalDigest.hexdigest(jwks_uri.to_s)[0, 32]
     end
   end
 

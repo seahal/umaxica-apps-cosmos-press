@@ -70,7 +70,7 @@ class RpCellSessionRevoker
   def issuer = payload.fetch("iss")
 
   # Only a digest of the sender's JTI is stored; it is the replay key, not a secret to keep.
-  def jti_digest = Digest::SHA256.digest(payload.fetch("jti"))
+  def jti_digest = InternalDigest.digest(payload.fetch("jti"))
 
   def now
     record_class.database_now

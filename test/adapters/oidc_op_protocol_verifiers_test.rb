@@ -50,7 +50,7 @@ class OidcOpProtocolVerifiersTest < ActiveSupport::TestCase
       client_id: CLIENT_ID,
       realm: REALM,
       issuer: ISSUER,
-      expected_nonce_digest: Digest::SHA256.hexdigest(nonce),
+      expected_nonce_digest: InternalDigest.hexdigest(nonce),
       expected_max_age: 60,
       expected_resource_type: "operator",
       jwks_client: jwks_client,
@@ -60,7 +60,7 @@ class OidcOpProtocolVerifiersTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) do
       OidcOpIdTokenVerifier.new(
         id_token: token, client_id: CLIENT_ID, realm: REALM, issuer: ISSUER,
-        expected_nonce: nonce, expected_nonce_digest: Digest::SHA256.hexdigest(nonce), jwks_client: jwks_client,
+        expected_nonce: nonce, expected_nonce_digest: InternalDigest.hexdigest(nonce), jwks_client: jwks_client,
       )
     end
     assert_raises(ArgumentError) do

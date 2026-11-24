@@ -98,7 +98,7 @@ class RpRefreshCommitter
 
       session.update!(
         installed_generation: session.installed_generation + 1,
-        current_access_jti_digest: Digest::SHA256.hexdigest(payload.fetch("jti")),
+        current_access_jti_digest: InternalDigest.hexdigest(payload.fetch("jti")),
         current_access_expires_at: Time.zone.at(payload.fetch("exp")),
       )
       Result.new(outcome: :installed, token_response:)
