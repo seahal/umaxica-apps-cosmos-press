@@ -457,6 +457,11 @@ module BrowserRpAuthentication
       OidcRpBrowserCredentialContract::ACCESS_COOKIE,
       OidcRpBrowserCredentialContract.access_cookie_deletion_options,
     )
+    CredentialDeletionFinalizer.register(
+      request.env,
+      OidcRpBrowserCredentialContract::ACCESS_COOKIE,
+      OidcRpBrowserCredentialContract.access_cookie_deletion_options,
+    )
     @current_access_token_payload = nil
   end
 
@@ -464,6 +469,11 @@ module BrowserRpAuthentication
     clear_browser_rp_access_cookie!
     clear_rp_cell_session_cookie!
     cookies.delete(
+      OidcRpBrowserCredentialContract::REFRESH_COOKIE,
+      OidcRpBrowserCredentialContract.refresh_cookie_deletion_options,
+    )
+    CredentialDeletionFinalizer.register(
+      request.env,
       OidcRpBrowserCredentialContract::REFRESH_COOKIE,
       OidcRpBrowserCredentialContract.refresh_cookie_deletion_options,
     )

@@ -57,8 +57,6 @@ require_relative "../lib/realm_identifier_encryption_key_provider"
 require_relative "../lib/app_config_loader"
 require_relative "../lib/request_body_size_limit"
 require_relative "../lib/credential_deletion_finalizer"
-require_relative "../lib/auth_phase_refusal_response_boundary"
-require_relative "../lib/visa_csp_report_response_boundary"
 require_relative "../lib/trusted_forwarded_headers"
 require_relative "../lib/umaxica/test_environment/database_safety"
 
@@ -147,17 +145,21 @@ module Jit
     )
     config.action_dispatch.trusted_proxies = trusted_proxies
     config.middleware.insert_before(
-      ActionDispatch::RemoteIp,
+      0,
       TrustedForwardedHeaders,
       trusted_proxies: trusted_proxies,
     )
-    # Reject oversized JSON before Rails parameter parsing can read an unbounded request body.
+    # Bound JSON and URL-encoded form bodies before method override or parameter parsing.
     # Multipart and other upload content types retain their existing, separate limits.
-    config.middleware.insert_after(ActionDispatch::RequestId, RequestBodySizeLimit)
+    config.middleware.insert_before(Rack::MethodOverride, RequestBodySizeLimit)
     # Outside ShowExceptions so a confirmed credential deletion survives an exception response.
     config.middleware.insert_before(ActionDispatch::ShowExceptions, CredentialDeletionFinalizer)
-    config.middleware.insert_before(CredentialDeletionFinalizer, AuthPhaseRefusalResponseBoundary)
-    config.middleware.insert_before(0, VisaCspReportResponseBoundary)
+    # Vite's railtie also inserts at index 0. Move the trusted-header filter to the final front
+    # after that insertion, while the middleware stack is still mutable.
+    initializer "press.trusted_forwarded_headers_outermost",
+                after: "vite_rails.proxy", before: :build_middleware_stack do |app|
+      app.middleware.move_before(0, TrustedForwardedHeaders)
+    end
     config.x.boot_config = AppConfigLoader.load!
     # No processor delivery adapter is enabled until its authenticated request/receipt
     # contract is implemented. The empty registry is intentionally fail-closed: a notification

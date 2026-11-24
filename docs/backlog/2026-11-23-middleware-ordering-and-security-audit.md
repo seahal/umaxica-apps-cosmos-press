@@ -1,9 +1,10 @@
 # Middleware Ordering and Security Audit (Press)
 
-Status: Open (audit instruction recorded on 2026-11-23; companion entries exist in Access, Cockpit,
-and Sphere). No implementation change is authorized until audit findings are reviewed. Owner: Press.
+Status: Closed (Press findings remediated under user authorization on 2026-11-24). Owner: Press.
 Baseline: `971e5e7482d66b2a537e80d88459b33c9ba7e267` plus working tree. Standards: OWASP ASVS 5.0
-(V3.4, V4.1, V5.2, V8.2).
+(V3.4, V4.1, V5.2, V8.2). Implementation and verification findings are recorded in
+`evidence/2026-11-24-press-middleware-hardening-A2P7.md`. The initial audit was read-only until the
+findings were reviewed; the user authorized this remediation on 2026-11-24.
 
 ## Trigger
 

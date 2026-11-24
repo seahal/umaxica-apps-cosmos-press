@@ -193,7 +193,17 @@ module OidcRpLogoutLauncher
       OidcRpBrowserCredentialContract::ACCESS_COOKIE,
       OidcRpBrowserCredentialContract.access_cookie_deletion_options,
     )
+    CredentialDeletionFinalizer.register(
+      request.env,
+      OidcRpBrowserCredentialContract::ACCESS_COOKIE,
+      OidcRpBrowserCredentialContract.access_cookie_deletion_options,
+    )
     cookies.delete(
+      OidcRpBrowserCredentialContract::REFRESH_COOKIE,
+      OidcRpBrowserCredentialContract.refresh_cookie_deletion_options,
+    )
+    CredentialDeletionFinalizer.register(
+      request.env,
       OidcRpBrowserCredentialContract::REFRESH_COOKIE,
       OidcRpBrowserCredentialContract.refresh_cookie_deletion_options,
     )

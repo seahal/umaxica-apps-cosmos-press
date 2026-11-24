@@ -61,5 +61,10 @@ module RpCellLocalSession
       OidcRpBrowserCredentialContract::SESSION_COOKIE,
       OidcRpBrowserCredentialContract.session_cookie_deletion_options,
     )
+    CredentialDeletionFinalizer.register(
+      request.env,
+      OidcRpBrowserCredentialContract::SESSION_COOKIE,
+      OidcRpBrowserCredentialContract.session_cookie_deletion_options,
+    )
   end
 end

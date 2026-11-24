@@ -3,13 +3,13 @@
 
 require "rack/utils"
 
-# Carries a confirmed browser-credential deletion through the exception response path.
+# Carries confirmed Edit RP browser-credential deletions through the exception response path.
 #
-# A refused access cookie is detached in the controller through the cookie jar, but when a later
-# boundary check raises (the Home/Dashboard 404 contract raises `ActiveRecord::RecordNotFound`),
-# the exception renderer (`ShowExceptions`, or `DebugExceptions` where requests are local) replaces
-# the downstream response and the jar is never written, so the deletion is lost
-# (adr/invalid-browser-credential-recovery.md).
+# `BrowserRpAuthentication` and `RpCellLocalSession` detach refused credentials through the cookie
+# jar, but when a later boundary check raises (the Home/Dashboard 404 contract raises
+# `ActiveRecord::RecordNotFound`), the exception renderer (`ShowExceptions`, or `DebugExceptions`
+# where requests are local) replaces the downstream response and the jar is never written, so the
+# deletion is lost (adr/invalid-browser-credential-recovery.md).
 #
 # This middleware sits outside both renderers and appends a registered deletion only when the
 # response carries no Set-Cookie for that name: the ordinary path, where the jar already wrote the

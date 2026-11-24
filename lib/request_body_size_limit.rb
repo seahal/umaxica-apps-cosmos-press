@@ -5,16 +5,18 @@ require "json"
 require "securerandom"
 require "stringio"
 
-# Bounds JSON request bodies before Rails or a controller asks Rack to parse them.
+# Bounds JSON and URL-encoded form request bodies before Rack or Rails parses them.
 #
 # This is deliberately a Rack boundary rather than a controller concern: the controller layer is
 # too late for a request whose parameter parser has already consumed an unbounded body. Multipart
 # and other upload bodies are not covered here; they have separate application-level limits.
 class RequestBodySizeLimit
   MAX_JSON_BODY_BYTES = 1.megabyte
+  MAX_FORM_BODY_BYTES = 1.megabyte
   READ_CHUNK_BYTES = 16.kilobytes
   PROBLEM_CONTENT_TYPE = "application/problem+json"
   SUPPORTED_CONTENT_ENCODINGS = [nil, "", "identity"].freeze
+  FORM_BODY_METHODS = %w(POST PUT PATCH DELETE).freeze
 
   public
 
@@ -23,15 +25,18 @@ class RequestBodySizeLimit
   end
 
   def call(env)
-    return @app.call(env) unless json_request?(env)
+    body_limit = body_limit_for(env)
+    return @app.call(env) unless body_limit
+
+    normalize_path_info!(env)
     return problem_response(env, :unsupported_media_type) unless supported_content_encoding?(env)
 
     declared_length = declared_content_length(env)
     return problem_response(env, :bad_request) if declared_length == :invalid
-    return problem_response(env, :content_too_large) if declared_length && declared_length > MAX_JSON_BODY_BYTES
+    return problem_response(env, :content_too_large) if declared_length && declared_length > body_limit
 
-    body = read_bounded(env["rack.input"] || StringIO.new)
-    return problem_response(env, :content_too_large) if body.bytesize > MAX_JSON_BODY_BYTES
+    body = read_bounded(env["rack.input"] || StringIO.new, body_limit)
+    return problem_response(env, :content_too_large) if body.bytesize > body_limit
 
     env["rack.input"] = StringIO.new(body)
     @app.call(env)
@@ -39,9 +44,18 @@ class RequestBodySizeLimit
 
   private
 
-  def json_request?(env)
+  def body_limit_for(env)
     media_type = Rack::MediaType.type(env["CONTENT_TYPE"].to_s)
-    media_type == "application/json" || media_type.to_s.end_with?("+json")
+    return MAX_JSON_BODY_BYTES if media_type == "application/json" || media_type.to_s.end_with?("+json")
+    return unless FORM_BODY_METHODS.include?(env["REQUEST_METHOD"]) && media_type == "application/x-www-form-urlencoded"
+
+    MAX_FORM_BODY_BYTES
+  end
+
+  def normalize_path_info!(env)
+    path = env["PATH_INFO"].to_s.squeeze("/")
+    path = path.delete_suffix("/") if path.length > 1
+    env["PATH_INFO"] = path.presence || "/"
   end
 
   def supported_content_encoding?(env)
@@ -60,10 +74,10 @@ class RequestBodySizeLimit
     :invalid
   end
 
-  def read_bounded(input)
+  def read_bounded(input, limit)
     body = +""
     loop do
-      remaining = MAX_JSON_BODY_BYTES + 1 - body.bytesize
+      remaining = limit + 1 - body.bytesize
       break if remaining <= 0
 
       chunk = input.read([READ_CHUNK_BYTES, remaining].min)
