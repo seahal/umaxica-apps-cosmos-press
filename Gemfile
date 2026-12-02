@@ -220,8 +220,6 @@ group :development do
   gem "foreman", require: false
   # Documentation generator.
   gem "yard", require: false
-  # Hotwire live reload helper.
-  gem "hotwire-spark"
   # Rails live reload helper.
   gem "rails_live_reload"
   # Rack live reload middleware.
